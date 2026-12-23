@@ -1,0 +1,167 @@
+{
+  "name": "Aditya Anand",
+  "contact": {
+    "email": "anandaditya2022@gmail.com",
+    "github": "https://github.com/adiA2022",
+    "linkedin": "https://www.linkedin.com/in/aditya-anand-a2a04b217/",
+    "Phone_number": "8810222848"
+  },
+  "summary": "Robotics & AI Trainer with hands-on experience in AI, robotics, IoT, 3D printing, and STEM project development. Skilled in designing AI agents, robotics projects, mentoring students, and guiding them through programming, prototyping, and project development.",
+  "education": [
+    {
+      "institute": "Technocrats Institute of Technology",
+      "location": "Bhopal, MP",
+      "degree": "B.Tech in Computer Science and Engineering",
+      "cgpa": "8.76",
+      "years": "2020-2024"
+    }
+  ],
+  "skills": {
+    "backend": [
+      "Java",
+      "C++"
+    ],
+    "database": [
+      "MySQL",
+      "Oracle SQL",
+      "Database Design"
+    ],
+    "tools_and_technologies": [
+      "Git",
+      "GitHub",
+      "VS Code",
+      "IntelliJ IDEA",
+      "Gen AI",
+      "Claude Code"
+    ],
+    "operating_systems": [
+      "Unix",
+      "Linux"
+    ],
+    "methodologies_and_devops": [
+      "Agile",
+      "DevOps",
+      "DevOps AI"
+    ],
+    "Other Skills": [
+      "Arduino",
+      "ESP32",
+      "Raspberry Pi",
+      "3D Printing",
+      "CAD Designing",
+      "IoT",
+      "Robotics",
+      "AI Agents",
+      "STEM Project Development"
+    ]
+  },
+  "experience": [
+    {
+      "role": "Robotics Trainer",
+      "company": "Rancholabs, IIT Delhi",
+      "duration": "Apr 2025 - Present",
+      "responsibilities": [
+        "Collaborated with technical teams to develop training content and educational platforms.",
+        "Mentored students in programming fundamentals, building AI models, and project development.",
+        "Developed IoT-based projects integrating hardware with web-based control interfaces.",
+        "Trained students in 3D printing and CAD designing for prototyping robotics projects.",
+        "Delivered training sessions to international students, gaining cross-cultural teaching experience."
+      ]
+    },
+    {
+      "role": "Robotics Trainer",
+      "company": "Amezehead",
+      "duration": "Aug 2024 - Apr 2025",
+      "responsibilities": [
+        "Delivered hands-on robotics training to K-12 students, introducing core concepts of electronics and programming.",
+        "Designed age-appropriate curriculum and activities to build foundational robotics and problem-solving skills.",
+        "Conducted practical sessions on circuits, sensors, and basic robot assembly for young learners."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Integrated Learning Management System (ILMS)",
+      "tech": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "Java",
+        "Spring Boot",
+        "Spring Security",
+        "JWT",
+        "MySQL"
+      ],
+      "highlights": [
+        "Developed a full-stack web application to streamline course administration.",
+        "Implemented user authentication, JWT-based authorization, and secure session management.",
+        "Implemented Spring Security authentication with role-based access control for distinct Admin and Student portals.",
+        "Built a responsive frontend with seamless navigation and real-time content updates."
+      ]
+    },
+     {
+      "name": "AI Portfolio Agent",
+      "status": "In progress",
+      "tech": [
+        "Python",
+        "FastAPI",
+        "LLM API",
+        "React",
+        "Vercel",
+        "Render"
+      ],
+      "highlights": [
+        "Building an AI agent that answers recruiters' questions about my experience, projects, skills and education.",
+        "Developing a FastAPI backend that grounds answers in structured JSON profile data, with basic rate limiting.",
+        "Planned next: a React chat interface and deployment as a shareable link."
+      ],
+      "deployment_plan": {
+        
+        "frontend": "React app hosted on Vercel",
+        "backend": "FastAPI app run with Uvicorn, hosted on Render",
+        "source_control": "Git and GitHub",
+        "communication": "Frontend calls the backend REST API over HTTPS, with CORS restricted to the frontend's address",
+        "secrets": "API keys stored as environment variables on the backend server"
+      }
+    },
+    {
+  "name": "AI Resume Screening Agent",
+  "tech": ["Python", "groq API"],
+  "highlights": [
+    "Built an AI agent that parses a candidate's resume and evaluates it against a job description (JD).",
+    "Generates a score indicating how well the candidate fits the role.",
+    "Provides a one-line verdict along with the score."
+  ]
+},
+ {
+      "name": "ATLAS - Conversational Autonomous Robot",
+      "tech": [
+        "Python",
+        "Gemini API",
+        "Piper TTS",
+        "SpeechRecognition",
+        "PySerial",
+        "Pygame"
+      ],
+      "highlights": [
+        "Built a low-latency pipeline streaming Gemini responses sentence by sentence, with multi-turn memory, into offline Piper TTS.",
+        "Implemented real-time voice barge-in using a non-blocking listener that instantly stops audio and halts hardware.",
+        "Designed a regex-based intent router with negation protection to separate robot commands from AI queries.",
+        "Refactored a monolithic prototype into a modular, multi-threaded, event-driven Python system."
+      ]
+    },
+    {
+      "name": "Project Related to Robotics",
+      "projects": [
+        "Obestacle Avoidance Robot",
+        "Line Following Robot",
+        "Smart Home Automation System",
+        "Voice Controlled Robot",
+        "Soccor Playing Robot",
+        "Microbit based Robotics Projects",
+        "Arduino based Robotics Projects",
+        "Raspberry Pi based Robotics Projects"
+      ]
+    }
+  ]
+}
