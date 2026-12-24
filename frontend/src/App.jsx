@@ -76,24 +76,32 @@ export default function App() {
     setError('')
     const rec = new Recognition()
     rec.lang = 'en-IN'
+    rec.continuous = true
     rec.interimResults = true
+    let text = ''
+    let timer
+    let failed = false
+
     rec.onspeechstart = () => setHearing(true)
     rec.onspeechend = () => setHearing(false)
     rec.onresult = (e) => {
-      const results = Array.from(e.results)
-      const text = results.map((r) => r[0].transcript).join('')
+      text = Array.from(e.results).map((r) => r[0].transcript).join(' ')
       setInput(text)
-      if (results.at(-1).isFinal) askRef.current(text)
+      clearTimeout(timer)
+      timer = setTimeout(() => rec.stop(), 3000)
     }
-    rec.onerror = (e) =>
-      setError(
-        e.error === 'not-allowed'
-          ? 'Allow microphone access in your browser, or type your question.'
-          : 'Could not hear you. Try again, or type your question.',
-      )
+    rec.onerror = (e) => {
+      if (e.error === 'no-speech') return
+      failed = true
+      if (e.error !== 'aborted') {
+        setError('Could not use the microphone. Check permission, or type your question.')
+      }
+    }
     rec.onend = () => {
+      clearTimeout(timer)
       setListening(false)
       setHearing(false)
+      if (!failed && text.trim()) askRef.current(text)
     }
     recognition.current = rec
     rec.start()
@@ -103,6 +111,7 @@ export default function App() {
   function stopSpeaking() {
     player.current.run += 1
     player.current.audio?.pause()
+    window.speechSynthesis?.cancel()
     setSpeaking(null)
   }
 
@@ -119,7 +128,10 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: chunk }),
         })
-        if (!res.ok) throw new Error()
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}))
+          throw new Error(typeof data.detail === 'string' ? data.detail : '')
+        }
         const url = URL.createObjectURL(await res.blob())
         if (run !== player.current.run) return
         const audio = new Audio(url)
@@ -132,8 +144,19 @@ export default function App() {
         URL.revokeObjectURL(url)
         if (run !== player.current.run) return
       }
-    } catch {
-      if (run === player.current.run) setError('Could not play the voice. Wait a minute and try again.')
+    } catch (err) {
+      if (run !== player.current.run) return
+      if (!window.speechSynthesis) {
+        setError('Could not play the voice.')
+      } else {
+        setError(`Using your browser's voice. ${err.message}`)
+        window.speechSynthesis.cancel()
+        const speech = new SpeechSynthesisUtterance(toChunks(text).join(' '))
+        await new Promise((done) => {
+          speech.onend = speech.onerror = done
+          window.speechSynthesis.speak(speech)
+        })
+      }
     }
     if (run === player.current.run) setSpeaking(null)
   }
@@ -159,17 +182,46 @@ export default function App() {
     setError('')
     setLoading(true)
     try {
-      const res = await fetch(`${API_URL}/api/chat`, {
+      const res = await fetch(`${API_URL}/api/chat/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: question, history }),
         signal: AbortSignal.timeout(90000),
       })
-      const data = await res.json()
-      if (!res.ok || !data.reply) {
+      if (!res.ok) {
+        const data = await res.json()
         throw new Error(typeof data.detail === 'string' ? data.detail : '')
       }
-      setMessages((all) => [...all, { role: 'assistant', content: data.reply }])
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+      // Groq can deliver a whole answer in under a second, so reveal it
+      // at a steady pace as it arrives.
+      let reply = ''
+      let shown = 0
+      let finished = false
+      let failure
+      const receive = (async () => {
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done) break
+          reply += value
+        }
+      })()
+        .catch((e) => { failure = e })
+        .finally(() => { finished = true })
+      while (!finished || shown < reply.length) {
+        await new Promise((r) => setTimeout(r, 30))
+        if (failure) break
+        if (shown >= reply.length) continue
+        shown = Math.min(reply.length, shown + 4)
+        setMessages([
+          ...messages,
+          { role: 'user', content: question },
+          { role: 'assistant', content: reply.slice(0, shown) },
+        ])
+      }
+      await receive
+      if (failure) throw failure
+      if (!reply) throw new Error('')
     } catch (err) {
       // Drop the unanswered question and put it back in the box to resend.
       setMessages(messages)
@@ -249,7 +301,7 @@ export default function App() {
               {m.role === 'assistant' ? (
                 <>
                   <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
-                  <div className="actions">
+                  <div className="actions" hidden={loading && i === messages.length - 1}>
                     <button onClick={() => listen(m.content, i)}>
                       {speaking === i ? 'Stop' : 'Read aloud'}
                     </button>
@@ -261,7 +313,7 @@ export default function App() {
               )}
             </div>
           ))}
-          {loading && <div className="msg assistant">Writing an answer…</div>}
+          {loading && messages.at(-1)?.role === 'user' && <div className="msg assistant">Writing an answer…</div>}
           {error && <div className="error" role="alert">{error}</div>}
           {!loading && messages.length > 0 && followUps.length > 0 && (
             <div className="chips">

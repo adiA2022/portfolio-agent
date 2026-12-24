@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
@@ -22,13 +23,14 @@ PER_MINUTE = int(os.getenv("RATE_PER_MINUTE", "10"))
 PER_DAY = int(os.getenv("DAILY_LIMIT", "300"))  # all visitors combined
 
 
-SYSTEM_PROMPT = f"""You are an AI assistant that answers recruiters' questions about {"name"}.
+SYSTEM_PROMPT = f"""You are an AI assistant that answers recruiters' questions about {NAME}.
 Rules:
 - Use only the facts in PROFILE. Never invent or exaggerate skills, dates or results.
-- If the answer is not in PROFILE, say you don't have that information and suggest contacting {"name"}.
-- Speak about {"name"} in the third person. You are an assistant, not {"name"}.
+- If the answer is not in PROFILE, say you don't have that information and suggest contacting {NAME}.
+- Speak about {NAME} in the third person. You are an assistant, not {NAME}.
 - Stay on professional topics. Politely decline anything else.
 - Keep answers short and clear.
+- Sound warm and conversational, in short sentences. Avoid tables.
 
 PROFILE:
 {json.dumps(PROFILE, indent=2)}"""
@@ -57,15 +59,15 @@ hits: dict[str, deque] = defaultdict(deque)
 all_hits: deque = deque()
 
 
-def check_limits(ip: str) -> None:
+def check_limits(ip: str, per_minute: int = PER_MINUTE, daily=all_hits) -> None:
     now = time.time()
-    for queue, window, limit in ((hits[ip], 60, PER_MINUTE), (all_hits, 86400, PER_DAY)):
+    for queue, window, limit in ((hits[ip], 60, per_minute), (daily, 86400, PER_DAY)):
         while queue and now - queue[0] > window:
             queue.popleft()
         if len(queue) >= limit:
             raise HTTPException(429, "Too many requests. Please try again later.")
     hits[ip].append(now)
-    all_hits.append(now)
+    daily.append(now)
 
 
 def get_client() -> OpenAI:
@@ -93,3 +95,56 @@ def chat(body: ChatRequest, request: Request):
         logging.exception("LLM request failed")
         raise HTTPException(502, "The assistant is unavailable right now.")
     return {"reply": result.choices[0].message.content or ""}
+
+
+# Speech has its own counters, so reading aloud doesn't use up chat questions.
+speech_hits: deque = deque()
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200)  # Orpheus limit per request
+
+
+@app.post("/api/speak")
+def speak(body: SpeakRequest, request: Request):
+    ip = request.client.host if request.client else "unknown"
+    check_limits("speech:" + ip, per_minute=20, daily=speech_hits)
+    try:
+        audio = get_client().audio.speech.create(
+            model=os.getenv("TTS_MODEL", "canopylabs/orpheus-v1-english"),
+            voice=os.getenv("TTS_VOICE", "hannah"),
+            input=body.text,
+            response_format="wav",
+        )
+    except OpenAIError as err:
+        logging.exception("Speech request failed")
+        if "terms" in str(err).lower():
+            raise HTTPException(502, "Accept the voice model's terms in the Groq console.")
+        raise HTTPException(502, "The voice is unavailable right now.")
+    return Response(audio.content, media_type="audio/wav")
+
+
+@app.post("/api/chat/stream")
+def chat_stream(body: ChatRequest, request: Request):
+    check_limits(request.client.host if request.client else "unknown")
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages += [m.model_dump() for m in body.history[-8:]]
+    messages.append({"role": "user", "content": body.message})
+    try:
+        stream = get_client().chat.completions.create(
+            model=MODEL, messages=messages, stream=True
+        )
+    except OpenAIError:
+        logging.exception("LLM request failed")
+        raise HTTPException(502, "The assistant is unavailable right now.")
+
+    def pieces():
+        for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+
+    return StreamingResponse(
+        pieces(),
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
