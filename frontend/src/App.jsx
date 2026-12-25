@@ -33,7 +33,8 @@ function toChunks(text) {
   const chunks = ['']
   for (const word of clean.split(' ')) {
     const last = chunks.at(-1)
-    if (last && (last + ' ' + word).length > 200) chunks.push(word.slice(0, 200))
+    const limit = chunks.length === 1 ? 80 : 200
+    if (last && (last + ' ' + word).length > limit) chunks.push(word.slice(0, 200))
     else chunks[chunks.length - 1] = (last + ' ' + word).trim().slice(0, 200)
   }
   return chunks.filter(Boolean).slice(0, 5) // limits cost on long answers
@@ -122,7 +123,8 @@ export default function App() {
     setSpeaking(i)
     setError('')
     try {
-      for (const chunk of toChunks(text)) {
+      const parts = toChunks(text)
+      const load = async (chunk) => {
         const res = await fetch(`${API_URL}/api/speak`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -132,8 +134,17 @@ export default function App() {
           const data = await res.json().catch(() => ({}))
           throw new Error(typeof data.detail === 'string' ? data.detail : '')
         }
-        const url = URL.createObjectURL(await res.blob())
+        return res.blob()
+      }
+      let next = load(parts[0])
+      for (let n = 0; n < parts.length; n++) {
+        const blob = await next
         if (run !== player.current.run) return
+        if (n + 1 < parts.length) {
+          next = load(parts[n + 1]) // prepare while this one plays
+          next.catch(() => {}) // handled when awaited
+        }
+        const url = URL.createObjectURL(blob)
         const audio = new Audio(url)
         player.current.audio = audio
         await new Promise((done, fail) => {
@@ -300,7 +311,7 @@ export default function App() {
             <div key={i} className={`msg ${m.role}`}>
               {m.role === 'assistant' ? (
                 <>
-                  <Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown>
+                  <Markdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>{m.content}</Markdown>
                   <div className="actions" hidden={loading && i === messages.length - 1}>
                     <button onClick={() => listen(m.content, i)}>
                       {speaking === i ? 'Stop' : 'Read aloud'}
